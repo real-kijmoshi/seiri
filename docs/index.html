@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seiri: sort out your dev machine</title>
+<meta name="description" content="Seiri finds the tools you never use, the projects you forgot and the caches that pile up. You tag what can go. Nothing is deleted until you say so. Free, for macOS and Linux.">
+<meta name="claude:search" content="Landing page for Seiri, a free terminal app that cleans up a developer's Mac or Linux machine. Visitors try a pegboard of tools and folders, put red tags on what can go, set it aside and put it back, then copy the install command. Pale green workshop floor, yellow tape, red paper tags.">
+<meta property="og:title" content="Seiri: sort out your dev machine">
+<meta property="og:description" content="Tag what can go. Nothing is deleted until you say so.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 2h16l4 6v22H4V8z' fill='%23d3231b'/%3E%3Ccircle cx='16' cy='9' r='3' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"M PLUS 1";src:url(mplus1.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Seiri Kanji";src:url(seiri-kanji.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/* A tidy Japanese workshop: painted floor, white pegboard, yellow tape, red tags. Red only ever means "tagged". */
+:root{color-scheme:light;--floor:#b9cec2;--board:#fff;--ink:#12251d;--soft:#41574c;--tape:#f6c21c;--tag:#d3231b;--line:#9ab4a6}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--floor);color:var(--ink);font:400 17px/1.6 "M PLUS 1","Seiri Kanji",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,dl,dd,ol,ul{margin:0;padding:0}
+h1{font-weight:800;font-size:clamp(38px,7vw,68px);line-height:1.04;letter-spacing:-.025em;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(27px,4vw,40px);line-height:1.12;letter-spacing:-.015em;text-wrap:balance}
+a{color:inherit;text-underline-offset:.2em}
+code{font:500 .92em/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.in{max-width:1180px;margin:auto;padding-inline:clamp(18px,4vw,40px)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;padding-block:20px}
+.brand{font-weight:800;font-size:21px;text-decoration:none;display:flex;gap:.5em}
+.top>a:last-child{padding:10px 0}
+.hero{padding-block:clamp(28px,5vw,60px) 34px;display:grid;gap:22px 56px}
+.hero p{max-width:33em;font-size:19px}
+.get{display:flex;align-items:stretch;background:var(--ink);color:#fff;border-radius:4px;max-width:100%}
+.get code{padding:15px 16px;flex:1}
+.get button{border:0;border-left:1px solid #ffffff38;background:none;color:#fff;font-weight:700;padding:0 20px;min-height:52px}
+.get button:focus-visible{outline-color:var(--tape);outline-offset:-4px}
+.under{font-size:15px;color:var(--soft);margin-top:10px}
+@media(min-width:900px){.hero{grid-template-columns:1.05fr 1fr;align-items:end}}
+</style>
+<header class="in top">
+  <a class="brand" href="#top" id="top"><span lang="ja">整理</span> Seiri</a>
+  <a href="https://github.com/real-kijmoshi/seiri">Source on GitHub</a>
+</header>
+
+<main>
+<section class="in hero">
+  <h1>Sort out your dev machine.</h1>
+  <div>
+    <p>Seiri finds the tools you never use, the projects you forgot and the caches that pile up. You tag what can go. Nothing is deleted until you say so.</p>
+    <div class="get" style="margin-top:22px">
+      <code id="cmd">curl -fsSL https://raw.githubusercontent.com/real-kijmoshi/seiri/main/install.sh | bash</code>
+      <button id="copy" type="button">Copy</button>
+    </div>
+    <p class="under">Free, for macOS and Linux. No account, no sudo.</p>
+  </div>
+</section>
+
+<style>
+.shop{padding-bottom:clamp(56px,8vw,96px)}
+.board{background:var(--board) radial-gradient(circle,#c9d3cd 2.1px,transparent 2.6px) 0 0/22px 22px;border-radius:6px;padding:clamp(14px,2.6vw,30px);box-shadow:0 2px 0 #8aa698}
+.say{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 24px;align-items:baseline;background:#fff;padding:2px 6px 10px;margin-bottom:12px}
+.say b{font-size:19px}.say span{color:var(--soft);font-size:15px}
+.pegs{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.peg{position:relative;min-height:132px;border-radius:4px}
+.item{position:relative;display:block;width:100%;height:100%;text-align:left;background:#fff;border:1.5px solid var(--ink);border-radius:4px;padding:14px 62px 14px 16px}
+.item b{display:block;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+.item span{display:block;font-size:15px;line-height:1.4;color:var(--soft);margin-top:4px}
+.item em{display:block;font-style:normal;font-weight:700;font-size:15px;margin-top:8px}
+.item i{position:absolute;right:14px;top:-9px;width:42px;height:66px;background:var(--tag);clip-path:polygon(24% 0,76% 0,100% 16%,100% 100%,0 100%,0 16%);transform-origin:50% 8px;transform:rotate(0) scale(0);transition:transform .28s cubic-bezier(.3,1.5,.5,1)}
+.item i::before{content:"";position:absolute;left:16px;top:9px;width:10px;height:10px;border-radius:50%;background:#fff}
+.item i::after{content:"";position:absolute;left:9px;right:9px;top:32px;height:18px;border-block:3px solid #fff}
+.item[aria-pressed=true] i{transform:rotate(7deg) scale(1)}
+.item[aria-pressed=true]{background:#fdf0ef}
+.gone{background:#dfe7e2;border:1.5px dashed #8aa698}
+.gone .item{visibility:hidden}
+.gone::after{content:attr(data-n);position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center;color:#5d7468;font-weight:700}
+.act{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;padding-top:20px}
+.act p{background:#fff;padding:4px 6px;margin-left:-6px;font-weight:800;font-size:clamp(20px,3vw,26px);line-height:1.2;flex:1 1 260px}
+.btn{border:0;border-radius:4px;background:var(--ink);color:#fff;font-weight:700;padding:0 24px;min-height:50px}
+.btn[disabled]{background:#c9d3cd;color:#4d6358;cursor:default}
+.hold{margin-top:26px;padding:12px;border-radius:4px;background:repeating-linear-gradient(135deg,var(--tape) 0 18px,var(--ink) 18px 36px)}
+.hold>div{background:var(--floor);padding:18px clamp(14px,2.6vw,24px);display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+.hold h3{font-size:19px;font-weight:800;line-height:1.3}.hold p{font-size:16px}
+.hold>div>div{flex:1 1 280px}
+@media(max-width:600px){.pegs{grid-template-columns:1fr 1fr;gap:10px}.peg{min-height:128px}.item{padding:12px 10px}.item b{font-size:16px;padding-right:30px}.item span,.item em{font-size:14px}.item i{right:6px;top:-7px;scale:.8;transform-origin:50% 8px}}
+.btn.line:not([disabled]){background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+</style>
+<section class="in shop" aria-label="Try it">
+  <div class="board">
+    <div class="say"><b>What still belongs on your board?</b><span>Example machine. Press things to tag them.</span></div>
+    <ul class="pegs" id="pegs"></ul>
+    <div class="act"><p id="sum" aria-live="polite"></p><button class="btn" id="aside" type="button">Set aside</button></div>
+  </div>
+  <div class="hold"><div>
+    <div><h3 id="held">Holding area is empty</h3><p id="heldp">Tagged things wait here. They still exist, so you can change your mind.</p></div>
+    <button class="btn line" id="back" type="button" disabled>Put it all back</button>
+  </div></div>
+</section>
+
+<style>
+.white{background:#fff;padding-block:clamp(56px,8vw,100px)}
+.two{display:grid;gap:34px 56px;align-items:center}
+.two+.two{margin-top:clamp(56px,8vw,96px)}
+.two p{margin-top:14px;max-width:34em}
+.two img{display:block;width:100%;height:auto;border-radius:6px}
+figure{margin:0}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+@media(min-width:900px){.two{grid-template-columns:5fr 7fr}.two.flip{grid-template-columns:7fr 5fr}.flip figure{order:-1}}
+</style>
+<section class="white"><div class="in">
+  <div class="two">
+    <div><h2>One screen in your terminal</h2>
+      <p>The floor is your disk. Red tiles are tagged and go when you press enter. Seiri only tags what rebuilds itself or is already dead. Everything else waits for you.</p>
+      <p>Not sure what something is? Press <code>i</code> and Claude or Codex tells you. Or press <code>/</code> and type what you want, like “free 20 GB but keep Xcode”.</p></div>
+    <figure><img src="home.webp" width="1726" height="985" alt="Seiri in a terminal: 39.4 GB tagged to go, a map of disk tiles, and seven groups from command-line tools to what slows you down"><figcaption>Demo data. Run <code>seiri demo</code> to see it yourself.</figcaption></figure>
+  </div>
+  <div class="two flip">
+    <div><h2>It measures again when it is done</h2>
+      <p>Free space, how fast a terminal opens, what starts by itself, what was left running. If something did not change, it says “same”.</p></div>
+    <figure><img loading="lazy" src="after.webp" width="1726" height="870" alt="Before and after table: starts by itself went from 3 to 2, the rest is marked same until the files are deleted"><figcaption>Demo data, before deleting for good.</figcaption></figure>
+  </div>
+</div></section>
+
+<style>
+.look{padding-block:clamp(56px,8vw,100px)}
+.look dl{margin-top:30px;border-top:2px solid var(--ink)}
+.look dl div{display:grid;gap:2px 40px;padding:16px 0;border-bottom:1.5px solid var(--line)}
+.look dt{font-weight:800;font-size:19px}
+@media(min-width:760px){.look dl div{grid-template-columns:270px 1fr}}
+</style>
+<section class="in look">
+  <h2>What it looks at</h2>
+  <dl>
+    <div><dt>Command-line tools</dt><dd>What each one is for, whether you ever typed it, and which of your three copies of node you are really running.</dd></div>
+    <div><dt>Projects</dt><dd>Repos with work that exists only on this computer, next to build folders nobody has touched for months.</dd></div>
+    <div><dt>Caches and leftovers</dt><dd>npm, Xcode, Homebrew, old installers, and data from apps you already removed.</dd></div>
+    <div><dt>Apps</dt><dd>Size and when you last opened them. Uninstall one with its data, and still get both back.</dd></div>
+    <div><dt>Starts by itself</dt><dd>Everything that launches at login, including entries for programs that are long gone.</dd></div>
+    <div><dt>Left running</dt><dd>The dev server from last Tuesday, with its port and folder.</dd></div>
+    <div><dt>Slowing you down</dt><dd>Terminal start time and the lines in your shell config that cause it.</dd></div>
+  </dl>
+</section>
+
+<style>
+.rules{background:var(--ink);color:#fff;padding-block:clamp(56px,8vw,100px)}
+.rules .in{display:grid;gap:30px 64px}
+.rules ul{list-style:none;display:grid;gap:18px}
+.rules li{padding-left:30px;position:relative}
+.rules li::before{content:"";position:absolute;left:0;top:.42em;width:14px;height:14px;background:var(--tape)}
+.rules a:focus-visible{outline-color:var(--tape)}
+@media(min-width:900px){.rules .in{grid-template-columns:5fr 7fr}}
+</style>
+<section class="rules"><div class="in">
+  <h2>What it will not do</h2>
+  <ul>
+    <li>Delete anything in one step. Setting aside and deleting are two separate decisions.</li>
+    <li>Move files that are in use. If it cannot check, it leaves them alone.</li>
+    <li>Touch keys, passwords, mail or iCloud. In your projects it only tags build folders that git ignores and one command rebuilds.</li>
+    <li>Run commands behind your back. You see each one in full and say yes to it.</li>
+    <li>Send anything anywhere by itself. The assistant only gets names, sizes, descriptions and folder paths, and only when you ask it something. Your shell history stays on your computer.</li>
+  </ul>
+</div></section>
+
+<style>
+.last{padding-block:clamp(56px,8vw,100px) 44px}
+.last>p{max-width:38em;margin-top:14px}
+.last .get{margin-top:26px;max-width:820px}
+footer{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 28px;margin-top:clamp(56px,8vw,90px);padding-top:18px;border-top:2px solid var(--ink);font-size:15px}
+footer a{padding-block:8px}
+</style>
+<section class="in last">
+  <h2><span lang="ja">整理</span> means keeping what you need</h2>
+  <p>Seiri is the first step of 5S, the way Japanese workshops stay in order. Doubtful things get a red tag and move to a holding area before anyone throws them out. It works on a factory floor, and it works on a laptop.</p>
+  <p>It is young. Every change is tested on a real Mac and on Linux, including a clean and an undo. There is no Windows version yet.</p>
+  <div class="get"><code>curl -fsSL https://raw.githubusercontent.com/real-kijmoshi/seiri/main/install.sh | bash</code></div>
+  <footer><span>Made by Kijmoshi</span><a href="https://github.com/real-kijmoshi/seiri">Source on GitHub</a><a href="https://github.com/real-kijmoshi/seiri/issues">Report a problem</a></footer>
+</section>
+</main>
+
+<script>
+{
+const things = [
+  // name, what it is, evidence, GB, tagged at the start
+  ['httpie', 'A friendlier curl', 'Never typed', .06, 0],
+  ['ripgrep', 'Searches your code', 'Typed 1,204 times', .01, 0],
+  ['Xcode DerivedData', 'Build output, rebuilds itself', '19.8 GB', 19.8, 1],
+  ['old-site/node_modules', 'Last commit 9 months ago', '2.0 GB', 2, 1],
+  ['ffmpeg, second copy', 'The one you do not run', 'Installed by hand', .09, 0],
+  ['Unity Hub', 'Last opened 14 months ago', '11.8 GB', 11.8, 0],
+  ['postgres', 'Starts at every login', 'Last used in March', 0, 0],
+  ['jq', 'Reads JSON', 'Typed 214 times', .01, 0],
+  ['node on port 5173', 'Dev server in old-site', 'Up for 6 days', 0, 0],
+].map(([name, what, proof, gb, tag]) => ({name, what, proof, gb, tag: !!tag, away: false}));
+
+const $ = id => document.getElementById(id);
+const size = l => { const n = l.reduce((a, t) => a + t.gb, 0); return n < 1 ? Math.round(n * 1000) + ' MB' : n.toFixed(1) + ' GB'; };
+const count = n => n + (n === 1 ? ' thing' : ' things');
+
+for (const t of things) {
+  const li = document.createElement('li'), b = document.createElement('button');
+  li.className = 'peg'; li.dataset.n = t.name;
+  b.className = 'item'; b.type = 'button';
+  for (const [tag, text] of [['b', t.name], ['span', t.what], ['em', t.proof], ['i', '']]) {
+    const e = document.createElement(tag); e.textContent = text; b.append(e);
+  }
+  b.onclick = () => { t.tag = !t.tag; show(); };
+  li.append(b); $('pegs').append(li); t.li = li; t.b = b;
+}
+
+function show() {
+  const tagged = things.filter(t => t.tag && !t.away), away = things.filter(t => t.away);
+  for (const t of things) { t.b.setAttribute('aria-pressed', t.tag); t.li.classList.toggle('gone', t.away); }
+  $('sum').textContent = tagged.length ? `${count(tagged.length)} tagged, ${size(tagged)}` : away.length ? 'Everything left has a place' : 'Nothing tagged';
+  $('aside').disabled = !tagged.length;
+  $('back').disabled = !away.length;
+  $('held').textContent = away.length ? `${count(away.length)} in the holding area, ${size(away)}` : 'Holding area is empty';
+  $('heldp').textContent = away.length ? 'Still on disk. In the app you press x to delete them for good, or u to put them back.' : 'Tagged things wait here. They still exist, so you can change your mind.';
+}
+$('aside').onclick = () => { for (const t of things) if (t.tag) t.away = true; show(); $('back').focus({preventScroll: true}); };
+$('back').onclick = () => { for (const t of things) if (t.away) t.away = t.tag = false; show(); $('aside').blur(); };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('cmd').textContent); $('copy').textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren($('cmd')); $('copy').textContent = 'Selected'; }
+  setTimeout(() => $('copy').textContent = 'Copy', 1800);
+};
+show();
+}
+</script>
+</body>
+</html>

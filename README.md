@@ -4,6 +4,8 @@ Seiri is the first step of Japan's 5S method: sort what you need from what you d
 Doubtful things get a red tag and move to a holding area before anyone throws them out.
 This does that for your computer. macOS first, Linux works too.
 
+![Seiri in a terminal, demo data](docs/home.webp)
+
     curl -fsSL https://raw.githubusercontent.com/real-kijmoshi/seiri/main/install.sh | bash
     seiri demo    # made-up data, touches nothing
     seiri         # the real thing
