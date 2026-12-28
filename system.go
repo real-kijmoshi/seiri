@@ -27,7 +27,10 @@ func scanApps() []Item {
 	}
 	count := map[string]int{}
 	for _, p := range paths {
-		count[filepath.Base(p)]++
+		// Python 3.12/IDLE.app and Python 3.13/IDLE.app belong to different installs.
+		if d := filepath.Dir(p); d == sys("/Applications") || d == inHome("Applications") {
+			count[filepath.Base(p)]++
+		}
 	}
 	casks := map[string]string{}
 	for _, r := range []string{"/opt/homebrew/Caskroom/*/*/*.app", "/usr/local/Caskroom/*/*/*.app"} {

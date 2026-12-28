@@ -302,6 +302,88 @@ func TestAdoptOldFolder(t *testing.T) {
 	}
 }
 
+// From a real Mac, 28 Dec 2026: none of these are strays.
+func TestClassifyRealPaths(t *testing.T) {
+	for p, want := range map[string]string{
+		"/opt/homebrew/bin/brew":                                              "system:brew",
+		"/usr/local/Homebrew/bin/brew":                                        "system:brew",
+		"/opt/homebrew/lib/ruby/gems/3.4.0/bin/pod":                           "gem:pod",
+		"/Users/me/Library/Android/sdk/platform-tools/adb":                    "android sdk:android-sdk",
+		"/Users/me/.yarn/bin/yarn.js":                                         "yarn:yarn",
+		"/Library/Frameworks/Python.framework/Versions/3.12/bin/idle3.12":     "python.org:python",
+		"/Library/Frameworks/PythonT.framework/Versions/3.15/bin/python3.15t": "python.org:python",
+		"/opt/homebrew/Cellar/ruby/3.4.8/lib/ruby/gems/3.4.0/bin/bundle":      "brew:ruby",
+		"/usr/local/aws-cli/aws":                                              "manual:aws",
+	} {
+		b := bin{name: filepath.Base(p), path: p, real: p}
+		classify(&b)
+		if b.owner() != want {
+			t.Errorf("%s: %s, want %s", p, b.owner(), want)
+		}
+	}
+}
+
+// TestRealMac uses the real launchctl, lsof, plutil and /Applications.
+// Only for throwaway machines: it needs SEIRI_REAL_MAC=1.
+func TestRealMac(t *testing.T) {
+	if os.Getenv("SEIRI_REAL_MAC") == "" {
+		t.Skip()
+	}
+	sh := func(c string) string {
+		o, _ := exec.Command("bash", "-c", c).CombinedOutput()
+		return string(o)
+	}
+	const label = "xyz.kijmoshi.seiritest"
+	ag := inHome("Library/LaunchAgents", label+".plist")
+	put(t, ag, fmt.Sprintf(agent, label, "/bin/sleep"), 0o644)
+	sh("plutil -replace ProgramArguments -json '[\"/bin/sleep\",\"600\"]' " + ag + "; plutil -convert binary1 " + ag)
+	if o := sh("launchctl bootstrap gui/$(id -u) " + ag); o != "" {
+		t.Fatal("bootstrap: ", o)
+	}
+	app := "/Applications/SeiriTest.app"
+	put(t, app+"/Contents/Info.plist", `<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>xyz.kijmoshi.seiri.app</string></dict></plist>`, 0o644)
+	sh("plutil -convert binary1 " + app + "/Contents/Info.plist")
+	data := inHome("Library/Application Support/xyz.kijmoshi.seiri.app")
+	put(t, data+"/d", "x", 0o644)
+	idle, busyDir := inHome("Library/Caches/seiri-idle"), inHome("Library/Caches/seiri-busy")
+	put(t, idle+"/a", "x", 0o644)
+	put(t, busyDir+"/a", "x", 0o644)
+	hold, _ := os.Open(busyDir + "/a")
+	defer hold.Close()
+
+	var items []Item
+	if a := find(scanStartup(), label); a == nil || a.Action == nil {
+		t.Fatal("binary launch agent not found")
+	} else {
+		items = append(items, *a)
+	}
+	if a := find(scanApps(), "SeiriTest"); a == nil || a.Action == nil || len(a.Action.Data) != 1 {
+		t.Fatalf("app: %+v", a)
+	} else {
+		items = append(items, *a)
+	}
+	for _, p := range []string{idle, busyDir} {
+		items = append(items, Item{Name: p, Action: &Action{Kind: "move", Path: p}})
+	}
+	r := apply(items)
+	t.Logf("%+v", r)
+	if !r[0].OK || !r[1].OK || !r[2].OK || r[3].OK {
+		t.Fatal("wrong result")
+	}
+	if strings.Contains(sh("launchctl list"), label) || exists(ag) || exists(app) || exists(data) || exists(idle) || !exists(busyDir) {
+		t.Fatal("not set aside")
+	}
+	u, err := undo()
+	t.Logf("%+v %v", u, err)
+	if err != nil || !strings.Contains(sh("launchctl list"), label) || !exists(app) || !exists(data) || !exists(idle) {
+		t.Fatal("not restored")
+	}
+	sh("launchctl bootout gui/$(id -u)/" + label)
+	for _, p := range []string{ag, app, data, idle, busyDir} {
+		os.RemoveAll(p)
+	}
+}
+
 func TestPlist(t *testing.T) {
 	p := parsePlist(`<?xml version="1.0"?><!DOCTYPE plist><!-- a > b --><plist><dict><key>A</key><string>x &amp; &lt;y&gt;</string><key>L</key><array><string>1</string><dict><key>B</key><true/></dict></array><key>E</key><string/><key>Z</key><integer>5</integer></dict></plist>`)
 	l, _ := p["L"].([]any)

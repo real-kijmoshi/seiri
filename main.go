@@ -132,7 +132,7 @@ func scanCmd(asJSON bool) {
 				continue
 			}
 			met := it.Metric
-			if met == "" {
+			if met == "" && it.Size > 0 {
 				met = human(it.Size)
 			}
 			fmt.Printf("  %-6s %11s  %s  %s\n", it.Risk, met, clean(it.Name), clean(it.Detail))

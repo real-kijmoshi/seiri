@@ -104,16 +104,33 @@ func classify(b *bin) {
 		b.src, b.pkg, b.ver = "nvm", "node", strings.TrimPrefix(s[0], "v")
 		return
 	}
+	if s := after(p, "/gems/bin/"); s == nil && strings.Contains(p, "/gems/") && strings.Contains(p, "/bin/") {
+		b.src = "gem"
+		if s := after(p, "/gems/"); len(s) > 0 && strings.Contains(p, "/exe/") {
+			b.pkg = s[0]
+		}
+		return
+	}
+	for _, m := range []string{"/Python.framework/Versions/", "/PythonT.framework/Versions/"} {
+		if s := after(p, m); len(s) > 0 {
+			b.src, b.pkg, b.ver = "python.org", "python", s[0]
+			return
+		}
+	}
 	has := func(s string) bool { return strings.Contains(p, s) }
 	switch {
+	case b.name == "brew" && (has("/homebrew/") || has("/Homebrew/") || strings.HasPrefix(p, "/usr/local/bin/")):
+		b.src = "system" // the package manager is not a stray tool
+	case has("/Android/sdk/"):
+		b.src, b.pkg = "android sdk", "android-sdk"
+	case has("/.yarn/"):
+		b.src, b.pkg = "yarn", "yarn"
 	case has("/.cargo/bin/rustup"):
 		b.src, b.pkg = "rustup", "rust"
 	case has("/.cargo/bin/"):
 		b.src = "cargo"
 	case strings.HasPrefix(p, inHome("go", "bin")+"/"):
 		b.src = "go"
-	case has("/Python.framework/"):
-		b.src, b.pkg = "python.org", "python"
 	case has("/Library/Python/"):
 		b.src = "pip --user"
 	case has("/.pyenv/"):
@@ -211,6 +228,8 @@ func removeCmd(b bin) string {
 		return "uv tool uninstall " + quote(b.pkg)
 	case "cargo":
 		return "cargo uninstall --bin " + quote(b.name) + "   # check the crate name with: cargo install --list"
+	case "gem":
+		return "gem uninstall " + quote(b.pkg)
 	case "go", "manual":
 		return "rm -i " + quote(b.path)
 	}

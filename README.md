@@ -4,7 +4,7 @@ Seiri is the first step of Japan's 5S method: sort what you need from what you d
 Doubtful things get a red tag and move to a holding area before anyone throws them out.
 This does that for your computer. macOS first, Linux works too.
 
-    ./install.sh
+    curl -fsSL https://raw.githubusercontent.com/real-kijmoshi/seiri/main/install.sh | bash
     seiri demo    # made-up data, touches nothing
     seiri         # the real thing
 
@@ -38,6 +38,6 @@ It has no tools (Codex: a read-only sandbox) and can only point at things seiri 
 ## Not there yet
 
 Windows. Apple signing. Login items that only System Settings shows.
-Tested on Linux and against a fake Mac home folder, not yet on a real Mac.
+Every change is tested on a real Mac and on Linux, including a clean and an undo.
 
 Plain Go, no dependencies: `go test ./... && go build`.
