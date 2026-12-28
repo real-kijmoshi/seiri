@@ -88,7 +88,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hold>div{background:var(--floor);padding:18px clamp(14px,2.6vw,24px);display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
 .hold h3{font-size:19px;font-weight:800;line-height:1.3}.hold p{font-size:16px}
 .hold>div>div{flex:1 1 280px}
-@media(max-width:600px){.pegs{grid-template-columns:1fr 1fr;gap:10px}.peg{min-height:128px}.item{padding:12px 10px}.item b{font-size:16px;padding-right:30px}.item span,.item em{font-size:14px}.item i{right:6px;top:-7px;scale:.8;transform-origin:50% 8px}}
+@media(max-width:600px){.peg:nth-child(8){display:none}.pegs{grid-template-columns:1fr 1fr;gap:10px}.peg{min-height:128px}.item{padding:12px 10px}.item b{font-size:16px;padding-right:30px}.item span,.item em{font-size:14px}.item i{right:6px;top:-7px;scale:.8;transform-origin:50% 8px}}
 .btn.line:not([disabled]){background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
 </style>
 <section class="in shop" aria-label="Try it">
@@ -189,7 +189,7 @@ const things = [
   ['httpie', 'A friendlier curl', 'Never typed', .06, 0],
   ['ripgrep', 'Searches your code', 'Typed 1,204 times', .01, 0],
   ['Xcode DerivedData', 'Build output, rebuilds itself', '19.8 GB', 19.8, 1],
-  ['old-site/node_modules', 'Last commit 9 months ago', '2.0 GB', 2, 1],
+  ['node_modules', 'In old-site, quiet for 9 months', '2.0 GB', 2, 1],
   ['ffmpeg, second copy', 'The one you do not run', 'Installed by hand', .09, 0],
   ['Unity Hub', 'Last opened 14 months ago', '11.8 GB', 11.8, 0],
   ['postgres', 'Starts at every login', 'Last used in March', 0, 0],
