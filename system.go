@@ -411,9 +411,20 @@ func lsofFields(s string) map[int][]string {
 
 func scanProcs() []Item {
 	ps := listProcs()
-	portOut, _ := run(10*time.Second, "lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn")
+	linux := map[int]procInfo(nil)
+	if runtime.GOOS == "linux" {
+		linux = procFS("/proc")
+	}
+	portOut := ""
+	if linux == nil {
+		portOut, _ = run(10*time.Second, "lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn")
+	}
 	ports := lsofFields(portOut)
 	managed := map[int]bool{}
+	for pid, p := range linux {
+		managed[pid] = p.service
+		ports[pid] = p.ports
+	}
 	if s, err := run(4*time.Second, "launchctl", "list"); err == nil {
 		for _, l := range strings.Split(s, "\n") {
 			if f := strings.Fields(l); len(f) > 1 {
@@ -449,6 +460,9 @@ func scanProcs() []Item {
 		if inApp || !devRuntime(base) || managed[p.pid] {
 			continue
 		}
+		if _, mine := linux[p.pid]; linux != nil && !mine {
+			continue // another user's process
+		}
 		open := ports[p.pid]
 		orphan := p.ppid == 1
 		if !(len(open) > 0 && p.age > 3*time.Hour) && !(orphan && p.age > time.Hour) {
@@ -470,8 +484,14 @@ func scanProcs() []Item {
 				ds = append(ds, o[i:])
 			}
 		}
-		cwd, _ := run(4*time.Second, "lsof", "-a", "-d", "cwd", "-p", strconv.Itoa(p.pid), "-Fpn")
-		if c := lsofFields(cwd)[p.pid]; len(c) > 0 {
+		var c []string
+		if linux != nil {
+			c = []string{linux[p.pid].cwd}
+		} else {
+			cwd, _ := run(4*time.Second, "lsof", "-a", "-d", "cwd", "-p", strconv.Itoa(p.pid), "-Fpn")
+			c = lsofFields(cwd)[p.pid]
+		}
+		if len(c) > 0 {
 			ds = append(ds, tilde(c[0]))
 		}
 		it.Detail = strings.Join(append(ds, "up "+span(p.age)), "  ")

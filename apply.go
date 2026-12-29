@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"syscall"
@@ -67,6 +68,12 @@ func guard(p string) error {
 // openFiles lists every path your processes hold open. ok is false when the
 // answer is unknown, and unknown means hands off.
 func openFiles() (paths []string, ok bool) {
+	if sysRoot == "" && runtime.GOOS == "linux" {
+		for _, p := range procFS("/proc") {
+			paths = append(paths, p.paths...)
+		}
+		return paths, len(paths) > 0
+	}
 	s, _ := run(30*time.Second, "lsof", "-nP", "-u", fmt.Sprint(os.Getuid()), "-Fn")
 	for _, l := range strings.Split(s, "\n") {
 		if strings.HasPrefix(l, "n/") {

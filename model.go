@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -74,6 +75,17 @@ var sections = []Section{
 	{"startup", "Starts by itself", "what launches without asking you", scanStartup},
 	{"procs", "Left running", "forgotten dev servers, and who uses your memory", scanProcs},
 	{"speed", "Slowing you down", "measured, not guessed", scanSpeed},
+}
+
+func init() {
+	if runtime.GOOS != "darwin" { // .app folders are a Mac thing
+		for i, s := range sections {
+			if s.Key == "apps" {
+				sections = append(sections[:i:i], sections[i+1:]...)
+				break
+			}
+		}
+	}
 }
 
 // env -------------------------------------------------------------------------

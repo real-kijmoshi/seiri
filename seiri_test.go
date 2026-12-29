@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -381,6 +383,58 @@ func TestRealMac(t *testing.T) {
 	sh("launchctl bootout gui/$(id -u)/" + label)
 	for _, p := range []string{ag, app, data, idle, busyDir} {
 		os.RemoveAll(p)
+	}
+}
+
+// TestRealLinux cleans and undoes with the real /proc and no lsof in reach.
+func TestRealLinux(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip()
+	}
+	oh, or := home, sysRoot
+	home, sysRoot = t.TempDir(), ""
+	defer func() { home, sysRoot = oh, or }()
+	t.Setenv("PATH", t.TempDir())
+	idle, busyDir, cwd := inHome(".npm/_cacache"), inHome(".cache/pip"), inHome(".cache/go-build")
+	for _, d := range []string{idle, busyDir, cwd} {
+		put(t, d+"/a", big, 0o644)
+	}
+	f, _ := os.Open(busyDir + "/a")
+	defer f.Close()
+	c := exec.Command("/bin/sleep", "60")
+	c.Dir = cwd
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { c.Process.Kill(); c.Wait() }()
+	var its []Item
+	for _, i := range scanJunk() {
+		if i.Action != nil {
+			its = append(its, i)
+		}
+	}
+	if len(its) != 3 {
+		t.Fatalf("%+v", its)
+	}
+	for _, r := range apply(its) {
+		if r.OK != (r.Name == "npm cache") {
+			t.Errorf("%+v", r)
+		}
+	}
+	if exists(idle) || !exists(busyDir) || !exists(cwd) {
+		t.Fatal("wrong folders moved")
+	}
+	if _, err := undo(); err != nil || !exists(idle+"/a") {
+		t.Fatal("not restored", err)
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skip(err)
+	}
+	defer l.Close()
+	me := procFS("/proc")[os.Getpid()]
+	if want := l.Addr().String()[len("127.0.0.1"):]; !strings.Contains(strings.Join(me.ports, " "), want) {
+		t.Fatalf("port %s not in %v", want, me.ports)
 	}
 }
 
