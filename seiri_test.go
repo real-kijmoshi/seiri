@@ -131,7 +131,7 @@ func TestJunkApplyUndoConflictPurge(t *testing.T) {
 	put(t, inHome("Library/Caches/small/a"), "x", 0o644)
 	var its []Item
 	for _, i := range scanJunk() {
-		if i.Name != "Docker" { // the test machine may have it
+		if i.Name != "Docker" && !strings.HasPrefix(i.ID, "junk:/var/") { // the test machine may have them
 			its = append(its, i)
 		}
 	}
@@ -161,7 +161,7 @@ func TestInUseStays(t *testing.T) {
 	put(t, inHome("Library/Caches/Foo/bin/run"), big, 0o755)
 	var its []Item
 	for _, i := range scanJunk() {
-		if i.Name != "Docker" { // the test machine may have it
+		if i.Name != "Docker" && !strings.HasPrefix(i.ID, "junk:/var/") { // the test machine may have them
 			its = append(its, i)
 		}
 	}
@@ -409,7 +409,7 @@ func TestRealLinux(t *testing.T) {
 	defer func() { c.Process.Kill(); c.Wait() }()
 	var its []Item
 	for _, i := range scanJunk() {
-		if i.Action != nil {
+		if i.Action != nil && strings.HasPrefix(i.Action.Path, home) {
 			its = append(its, i)
 		}
 	}
@@ -435,6 +435,17 @@ func TestRealLinux(t *testing.T) {
 	me := procFS("/proc")[os.Getpid()]
 	if want := l.Addr().String()[len("127.0.0.1"):]; !strings.Contains(strings.Join(me.ports, " "), want) {
 		t.Fatalf("port %s not in %v", want, me.ports)
+	}
+}
+
+func TestLookedAfter(t *testing.T) {
+	for cg, want := range map[string]bool{
+		"0::/system.slice/nginx.service\n": true, "0::/system.slice/docker-abc.scope\n": true, "0::/kubepods/x\n": true,
+		"0::/user.slice/user-0.slice/session-12.scope\n": false, "0::/user.slice/user-1000.slice/user@1000.service/app.slice/x.scope\n": false,
+	} {
+		if lookedAfter(cg) != want {
+			t.Error(cg)
+		}
 	}
 }
 

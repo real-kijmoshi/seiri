@@ -18,6 +18,16 @@ type procInfo struct {
 	service bool     // looked after by systemd
 }
 
+// lookedAfter: systemd services and containers are not forgotten dev servers.
+func lookedAfter(cgroup string) bool {
+	for _, s := range []string{"docker", "containerd", "kubepods", "libpod", "lxc"} {
+		if strings.Contains(cgroup, s) {
+			return true
+		}
+	}
+	return strings.HasSuffix(strings.TrimSpace(cgroup), ".service")
+}
+
 // procFS reads your own processes. nil means there is no usable /proc.
 func procFS(root string) map[int]procInfo {
 	listen := map[string]string{} // socket inode → ":port"
@@ -71,7 +81,7 @@ func procFS(root string) map[int]procInfo {
 			}
 		}
 		cg, _ := os.ReadFile(filepath.Join(d, "cgroup"))
-		p.service = strings.HasSuffix(strings.TrimSpace(string(cg)), ".service")
+		p.service = lookedAfter(string(cg))
 		out[pid] = p
 	}
 	if len(out) == 0 {

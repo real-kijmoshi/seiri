@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -84,6 +85,9 @@ func scanJunk() []Item {
 			out = append(out, r)
 		}
 	}
+	if runtime.GOOS == "linux" && sysRoot == "" {
+		out = append(out, serverJunk()...)
+	}
 	if onPath("docker") {
 		// Not measured: reading Docker's container raises a macOS permission prompt.
 		out = append(out, Item{ID: "junk:docker", Name: "Docker", Detail: "images, containers, build cache", Metric: "ask docker", Risk: Check,
@@ -94,6 +98,31 @@ func scanJunk() []Item {
 	out = append(out, deadDotfolders()...)
 	out = append(out, appLeftovers()...)
 	return sortItems(out)
+}
+
+// serverJunk is what fills up a Linux server. It belongs to the system, so
+// seiri only offers the system's own commands.
+func serverJunk() (out []Item) {
+	sudo := "sudo "
+	if os.Geteuid() == 0 {
+		sudo = ""
+	}
+	for _, s := range []struct{ dir, tool, name, why, cmd string }{
+		{"/var/cache/apt/archives", "apt-get", "apt downloads", "Packages that are already installed. apt downloads them again if it needs to.", "apt-get clean"},
+		{"/var/cache/dnf", "dnf", "dnf downloads", "Packages that are already installed. dnf downloads them again if it needs to.", "dnf clean packages"},
+		{"/var/cache/pacman/pkg", "paccache", "pacman downloads", "Old package versions. The command keeps the last three of each.", "paccache -r"},
+		{"/var/log/journal", "journalctl", "System log", "The journal grows for months. The command keeps the newest 200 MB.", "journalctl --vacuum-size=200M"},
+	} {
+		if !exists(tool(s.tool)) {
+			continue
+		}
+		size := du(s.dir)
+		if size < 20*MB || (s.tool == "journalctl" && size < 250*MB) {
+			continue
+		}
+		out = append(out, Item{ID: "junk:" + s.dir, Name: s.name, Detail: s.dir, Risk: Check, Size: size, Reclaim: true, Why: s.why, Cmd: sudo + s.cmd})
+	}
+	return
 }
 
 var safeCaches = map[string]bool{"Homebrew": true, "pip": true, "Yarn": true, "go-build": true, "node-gyp": true, "typescript": true,

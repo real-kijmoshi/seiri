@@ -9,9 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 )
 
-const version = "0.4.2"
+const version = "0.4.3"
 
 const usage = `seiri ` + version + `  a clean computer in one key
 
@@ -24,6 +25,17 @@ const usage = `seiri ` + version + `  a clean computer in one key
 
 Scanning changes nothing. Clearing sets files aside in ~/.seiri/held.
 `
+
+// ownHome: root on a server cleaning /root is fine. Root in someone else's
+// home (sudo on a Mac) would leave files behind that they cannot touch.
+func ownHome() bool {
+	fi, err := os.Stat(home)
+	if err != nil {
+		return false
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	return ok && int(st.Uid) == os.Geteuid()
+}
 
 func die(err error) {
 	fmt.Fprintln(os.Stderr, "seiri:", err)
@@ -38,7 +50,7 @@ func main() {
 	if home == "" {
 		die(fmt.Errorf("cannot find your home folder"))
 	}
-	if os.Geteuid() == 0 && os.Getenv("SEIRI_ALLOW_ROOT") == "" && !strings.Contains(" help version ", " "+cmd+" ") {
+	if os.Geteuid() == 0 && !ownHome() && !strings.Contains(" help version ", " "+cmd+" ") {
 		die(fmt.Errorf("run it as yourself, not with sudo"))
 	}
 	adopt()

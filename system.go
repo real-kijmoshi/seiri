@@ -433,6 +433,10 @@ func scanProcs() []Item {
 			}
 		}
 	}
+	pm2 := map[int]bool{}
+	for _, p := range ps {
+		pm2[p.pid] = strings.HasPrefix(p.comm, "PM2 ")
+	}
 	var out []Item
 	type grp struct {
 		rss int64
@@ -459,6 +463,9 @@ func scanProcs() []Item {
 
 		if inApp || !devRuntime(base) || managed[p.pid] {
 			continue
+		}
+		if pm2[p.ppid] {
+			continue // kept alive by PM2 on purpose
 		}
 		if _, mine := linux[p.pid]; linux != nil && !mine {
 			continue // another user's process
