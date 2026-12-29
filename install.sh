@@ -3,8 +3,9 @@
 #   curl -fsSL https://raw.githubusercontent.com/real-kijmoshi/seiri/main/install.sh | bash
 set -euo pipefail
 
+tmp=""
 main() {
-  local o a to dir tmp url
+  local o a to dir url want got
   case "$(uname -s)" in Darwin) o=darwin;; Linux) o=linux;; *) echo "seiri runs on macOS and Linux."; exit 1;; esac
   case "$(uname -m)" in arm64|aarch64) a=arm64;; x86_64) a=amd64;; *) echo "Unknown processor."; exit 1;; esac
   to="$HOME/.local/bin"
