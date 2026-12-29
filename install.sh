@@ -13,7 +13,9 @@ main() {
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
 
-  dir="$(dirname "${BASH_SOURCE[0]:-/nowhere/x}")"
+  # Only a downloaded folder has binaries next to this script. Piped from curl there is no script file.
+  dir=/nowhere
+  case "$0" in */install.sh|install.sh) dir="$(dirname "$0")";; esac
   if [ -f "$dir/bin/seiri-$o-$a" ]; then
     cp "$dir/bin/seiri-$o-$a" "$tmp/seiri"
   else
