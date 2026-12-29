@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -24,7 +23,7 @@ const (
 
 // Action is something seiri can do itself AND undo (except "stop").
 type Action struct {
-	Kind  string   `json:"kind"` // move | agent | stop | app
+	Kind  string   `json:"kind"` // move | project | agent | stop | app
 	Path  string   `json:"path,omitempty"`
 	Label string   `json:"label,omitempty"`
 	Data  []string `json:"data,omitempty"` // app: folders named exactly after its bundle id
@@ -66,26 +65,17 @@ type Section struct {
 	Scan              func() []Item
 }
 
-// Order matters: first what no other cleaner tells you.
+// Order matters: biggest waste on a dev machine first.
 var sections = []Section{
+	{"spaces", "Agent workspaces", "a full checkout for every T3, Codex, Claude or Cursor task", scanSpaces},
+	{"projects", "Projects", "older copies of the same project, unpushed work, build folders", scanProjects},
+	{"junk", "Caches & leftovers", "things that rebuild themselves, old versions, Docker", scanJunk},
+	{"apps", "Apps", "what is installed, what it is, and whether you use it", scanApps},
 	{"clis", "Command-line tools", "what each is for, and whether you use it", scanCLIs},
-	{"projects", "Projects", "stale build folders, unpushed work, scattered repos", scanProjects},
-	{"junk", "Caches & leftovers", "things that rebuild themselves or lost their app", scanJunk},
-	{"apps", "Apps", "size, last opened, uninstall with a way back", scanApps},
+	{"big", "Biggest folders", "where the rest of your space went", scanBig},
 	{"startup", "Starts by itself", "what launches without asking you", scanStartup},
 	{"procs", "Left running", "forgotten dev servers, and who uses your memory", scanProcs},
 	{"speed", "Slowing you down", "measured, not guessed", scanSpeed},
-}
-
-func init() {
-	if runtime.GOOS != "darwin" { // .app folders are a Mac thing
-		for i, s := range sections {
-			if s.Key == "apps" {
-				sections = append(sections[:i:i], sections[i+1:]...)
-				break
-			}
-		}
-	}
 }
 
 // env -------------------------------------------------------------------------
@@ -224,6 +214,24 @@ func du(path string) int64 {
 	}
 	wg.Wait()
 	return total
+}
+
+func devOf(p string) uint64 {
+	if fi, err := os.Lstat(p); err == nil {
+		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+			return uint64(st.Dev)
+		}
+	}
+	return 0
+}
+
+func blocks(p string) int64 {
+	if fi, err := os.Lstat(p); err == nil {
+		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+			return int64(st.Blocks) * 512 / max(1, int64(st.Nlink))
+		}
+	}
+	return 0
 }
 
 func disk() (free, total int64) {

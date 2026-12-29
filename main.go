@@ -12,7 +12,7 @@ import (
 	"syscall"
 )
 
-const version = "0.4.3"
+const version = "0.5.0"
 
 const usage = `seiri ` + version + `  a clean computer in one key
 

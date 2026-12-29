@@ -10,33 +10,6 @@ import (
 	"time"
 )
 
-func findRepos() (out []string) {
-	var walk func(string, int)
-	walk = func(d string, depth int) {
-		if fi, err := os.Lstat(filepath.Join(d, ".git")); err == nil {
-			if fi.IsDir() { // a .git file is a worktree or submodule
-				out = append(out, d)
-			}
-			return
-		}
-		if depth == 0 {
-			return
-		}
-		es, _ := os.ReadDir(d)
-		for _, e := range es {
-			n := e.Name()
-			if !e.IsDir() || strings.HasPrefix(n, ".") || n == "node_modules" || strings.Contains(n, ".app") ||
-				(d == home && (n == "Library" || n == "Applications" || n == "Pictures" || n == "Music" || n == "Movies")) ||
-				(d == inHome("go") && n == "pkg") {
-				continue
-			}
-			walk(filepath.Join(d, n), depth-1)
-		}
-	}
-	walk(home, 5)
-	return
-}
-
 func git(dir string, args ...string) (string, error) {
 	// fsmonitor off: a repo's own config must not make us run programs.
 	a := append([]string{"-c", "core.fsmonitor=false", "-C", dir}, args...)
@@ -66,34 +39,51 @@ func scanProjects() []Item {
 	if !gitReady() {
 		return []Item{{ID: "proj:nogit", Name: "Git is not installed", Risk: Info, Detail: "projects were not checked", Why: "seiri needs git to tell source code from build output."}}
 	}
-	repos := findRepos()
-	rows := make([][]Item, len(repos))
-	parallel(len(repos), func(i int) { rows[i] = scanRepo(repos[i]) })
-	var out []Item
-	parents := map[string]int{}
-	for i, r := range repos {
-		parents[filepath.Dir(r)]++
+	ps := findProjects()
+	copies := findCopies(ps)
+	open, _ := openFiles()
+	rows := make([][]Item, len(ps))
+	parallel(len(ps), func(i int) {
+		if keep := copies[ps[i]]; keep != nil {
+			rows[i] = []Item{copyItem(ps[i], keep, open)}
+		} else if ps[i].git {
+			rows[i] = scanRepo(ps[i].path)
+		}
+	})
+	// Whole copies first: they are the real waste. Build folders come after.
+	var dup, out []Item
+	repos, parents := 0, map[string]int{}
+	for i, p := range ps {
+		if copies[p] != nil {
+			dup = append(dup, rows[i]...)
+			continue
+		}
+		if p.git && within(p.path, home) {
+			repos++
+			parents[filepath.Dir(p.path)]++
+		}
 		out = append(out, rows[i]...)
 	}
-	out = sortItems(out)
+	sort.Slice(dup, func(a, b int) bool { return dup[a].Size > dup[b].Size })
+	out = append(dup, sortItems(out)...)
 	if len(parents) > 1 {
-		var ps []string
+		var where []string
 		for p := range parents {
-			ps = append(ps, p)
+			where = append(where, p)
 		}
-		sort.Slice(ps, func(a, b int) bool {
-			if parents[ps[a]] != parents[ps[b]] {
-				return parents[ps[a]] > parents[ps[b]]
+		sort.Slice(where, func(a, b int) bool {
+			if parents[where[a]] != parents[where[b]] {
+				return parents[where[a]] > parents[where[b]]
 			}
-			return ps[a] < ps[b]
+			return where[a] < where[b]
 		})
-		it := Item{ID: "proj:spread", Name: "Scattered projects", Risk: Check, Metric: fmt.Sprintf("%d places", len(parents)),
-			Detail: fmt.Sprintf("%d repos, most in %s", len(repos), tilde(ps[0])),
+		it := Item{ID: "proj:spread", Name: "Scattered projects", Risk: Info, Metric: fmt.Sprintf("%d places", len(parents)),
+			Detail: fmt.Sprintf("%d repos, most in %s", repos, tilde(where[0])),
 			Why:    "Your repos live in several folders. Each repo below has a move command. Python venvs and editor history do not survive a move."}
-		for _, p := range ps[:min(len(ps), 6)] {
+		for _, p := range where[:min(len(where), 6)] {
 			it.Facts = append(it.Facts, fmt.Sprintf("%3d  %s", parents[p], tilde(p)))
 		}
-		out = append([]Item{it}, out...)
+		out = append(out, it)
 	}
 	return out
 }
@@ -126,9 +116,13 @@ func scanRepo(r string) (out []Item) {
 	it := Item{ID: "proj:" + tilde(r), Name: name, Risk: Info, Detail: strings.Join(append([]string{when}, flags...), " · "),
 		Size: du(r), Why: "Git repository.", Facts: []string{tilde(r)}}
 	if len(flags) > 0 {
-		it.Why = "Has work that exists only on this Mac. Push it before you clean anything here."
+		it.Why = "Has work that exists only on this computer. Push it before you clean anything here."
 	}
 	dev := inHome("dev")
+	if !within(r, home) {
+		it.Facts = append(it.Facts, "outside your home folder, maybe a live site")
+		return []Item{it}
+	}
 	if filepath.Dir(r) != dev && !strings.HasPrefix(r, dev+"/") {
 		if exists(filepath.Join(dev, name)) {
 			it.Facts = append(it.Facts, "~/dev/"+name+" already exists, so moving needs a new name")

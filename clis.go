@@ -84,6 +84,14 @@ func classify(b *bin) {
 		}
 		return
 	}
+	if s := after(p, "/node_modules/"); len(s) > 0 && s[0] != ".bin" {
+		b.src, b.pkg = "node package", s[0]
+		if strings.HasPrefix(s[0], "@") && len(s) > 1 {
+			b.pkg += "/" + s[1]
+		}
+		b.ver, b.about = pkgInfo(filepath.Join(p[:strings.Index(p, "/node_modules/")], "node_modules", b.pkg, "package.json"))
+		return
+	}
 	if s := after(p, "/Cellar/"); len(s) > 1 {
 		b.src, b.pkg, b.ver = "brew", s[0], s[1]
 		return
@@ -238,6 +246,9 @@ func removeCmd(b bin) string {
 
 func label(b bin) string {
 	s := b.src
+	if s == "manual" {
+		s = tilde(filepath.Dir(b.path))
+	}
 	if b.ver != "" {
 		s += " " + b.ver
 	}
@@ -297,6 +308,8 @@ func scanCLIs() []Item {
 		for _, c := range cs {
 			k := c.owner()
 			if c.src == "manual" || c.src == "go" || c.src == "cargo" {
+				k = c.src + ":" + filepath.Dir(c.path) // two folders with the same ten tools are one problem
+			} else if c.src == "node package" {
 				k += filepath.Dir(c.path)
 			}
 			if !uniq[k] {
@@ -348,7 +361,7 @@ func scanCLIs() []Item {
 				cmds = append(cmds, removeCmd(c))
 			}
 		}
-		it.Detail = "keep " + keep.src + "  (" + strings.Join(ls, ", ") + ")"
+		it.Detail = "keep " + strings.Split(label(keep), " ")[0] + "  (" + strings.Join(ls, ", ") + ")"
 		it.Cmd = strings.Join(cmds, "\n")
 		out = append(out, it)
 	}
@@ -409,11 +422,14 @@ func scanCLIs() []Item {
 			it.Cmd = "brew info " + q + " | head -4\nbrew install " + q + " && ls \"$(brew --prefix " + q + ")/bin\" | grep -q . && " + removeCmd(p.b)
 			it.Facts = append(it.Facts, "Homebrew has something with this name. Read its description before you say yes.")
 		}
+		if p.b.name == "seiri" {
+			continue
+		}
 		used := 0
 		for _, x := range p.bins {
 			used += typed[x].n
 		}
-		if asked[p.b.owner()] && used == 0 && lines >= 1000 {
+		if asked[p.b.owner()] && !selfMade[p.b.name] && used == 0 && lines >= 1000 {
 			it.Risk = Check
 			it.Why = "You installed this yourself but have not typed it once. Editors and scripts may still call it."
 			it.Cmd = removeCmd(p.b)
@@ -421,10 +437,16 @@ func scanCLIs() []Item {
 			continue
 		}
 		if p.b.src == "manual" {
-			it.Risk, it.Metric = Check, "unmanaged"
-			it.Why = "No package manager owns this, so nothing ever updates it."
-			loose = append(loose, it)
-			continue
+			it.Metric, it.Why = "by hand", "Installed by hand or by its own installer. That is fine as long as you use it."
+			if used == 0 && lines >= 1000 && !selfMade[p.b.name] {
+				it.Risk = Check
+				it.Why = "Installed by hand, and you have not typed it once. Services and scripts may still call it."
+				if it.Cmd == "" {
+					it.Cmd = removeCmd(p.b)
+				}
+				loose = append(loose, it)
+				continue
+			}
 		}
 		inv = append(inv, it)
 	}
@@ -434,6 +456,9 @@ func scanCLIs() []Item {
 	}
 	return out
 }
+
+// Tools that update themselves or are started by an editor or app.
+var selfMade = map[string]bool{"claude": true, "codex": true, "cursor": true, "cursor-agent": true, "code": true, "t3": true, "uv": true, "uvx": true, "cloudflared": true, "tailscale": true}
 
 // describe asks Homebrew what its packages are for. npm ones say so themselves.
 func describe(bins []bin) {

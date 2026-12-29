@@ -434,7 +434,7 @@ func (u *ui) headline(w int, n int64, a, b string, st style) []string {
 
 // tiles draws the disk as a floor of tiles. Colours match the list below it.
 func (u *ui) tiles(w int) []string {
-	rows := max(1, min(u.h-22, 8))
+	rows := max(1, min(u.h-21-len(sections)+3, 8))
 	cols := (w + 1) / 3
 	n := cols * rows
 	if u.cap <= 0 {
@@ -469,7 +469,7 @@ func (u *ui) tiles(w int) []string {
 		s string
 	}
 	var tail []run
-	for _, k := range []string{"junk", "projects"} {
+	for _, k := range []string{"junk", "projects", "spaces"} {
 		could, picked := u.space(k)
 		p, c := per(picked), per(could-picked)
 		if u.screen == "working" {
@@ -529,6 +529,13 @@ func (u *ui) groupRow(n, w int) string {
 	switch {
 	case !u.done[s.Key]:
 		hint = "looking…"
+	case s.Key == "big" && len(its) > 0:
+		hint, right = its[0].Name, human(its[0].Size)
+		if len(its) > 1 {
+			hint += ", " + its[1].Name
+		}
+	case look == 0 && s.Key == "apps" && len(its) > 0:
+		hint = fmt.Sprintf("%d installed, all in use or small", len(its))
 	case look == 0:
 		hint = "all good"
 	case could > 0:
@@ -627,7 +634,7 @@ func (u *ui) detail(w, h int) []string {
 	}
 	foot := ""
 	if i.Action != nil {
-		foot = good.p(fit(map[string]string{"move": "Gets set aside, can be put back.", "agent": "Gets turned off, can be put back.", "stop": "Gets asked to quit.", "app": "Uninstalls it with its data, can be put back."}[i.Action.Kind], w))
+		foot = good.p(fit(map[string]string{"move": "Gets set aside, can be put back.", "project": "Gets set aside whole, can be put back.", "agent": "Gets turned off, can be put back.", "stop": "Gets asked to quit.", "app": "Uninstalls it with its data, can be put back."}[i.Action.Kind], w))
 	} else if i.Cmd != "" {
 		foot = faint["apps"].p(fit("$ "+strings.ReplaceAll(i.Cmd, "\n", " ; "), w))
 	}
@@ -697,8 +704,9 @@ func (u *ui) frame() []string {
 		}
 		out = append(out, u.headline(w, u.shown, a, b, accB)...)
 		out = append(out, "")
-		out = append(out, u.tiles(w)...)
-		out = append(out, "")
+		if h >= 20 {
+			out = append(append(out, u.tiles(w)...), "")
+		}
 		for n := range sections {
 			out = append(out, u.groupRow(n, w))
 		}
@@ -763,7 +771,7 @@ func (u *ui) frame() []string {
 				t = "Clean up " + human(size) + "?"
 			}
 			l = append(l, bold.p(t), "")
-			verb := map[string]string{"move": "set aside", "agent": "turn off", "stop": "quit", "app": "uninstall"}
+			verb := map[string]string{"move": "set aside", "project": "set aside", "agent": "turn off", "stop": "quit", "app": "uninstall"}
 			for _, a := range acts {
 				d := a.Detail
 				if a.Action.Path != "" {

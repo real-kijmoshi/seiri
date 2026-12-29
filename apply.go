@@ -29,6 +29,26 @@ var untouchable = []string{".ssh", ".gnupg", ".aws", ".kube", ".config", ".docke
 	"Library/Keychains", "Library/Mail", "Library/Messages", "Library/Mobile Documents", "Library/CloudStorage", "Library/Preferences", "Library/Cookies"}
 
 // guard is the last line of defence, independent of what any scanner said.
+var errTopLevel = errors.New("protected")
+
+// guardProject also allows ~/my-old-app, but only a folder that is a project
+// itself, never one of the folders people keep things in.
+func guardProject(p string) error {
+	err := guard(p)
+	if err != errTopLevel {
+		return err
+	}
+	switch strings.ToLower(filepath.Base(p)) {
+	case "documents", "desktop", "downloads", "pictures", "music", "movies", "videos", "public", "library", "applications", "templates", "snap", "go", "bin":
+		return err
+	}
+	fi, e := os.Lstat(p)
+	if e != nil || !fi.IsDir() || !(exists(filepath.Join(p, ".git")) || hasManifest(p)) {
+		return err
+	}
+	return nil
+}
+
 func guard(p string) error {
 	if home == "" || home == "/" || !filepath.IsAbs(p) || filepath.Clean(p) != p {
 		return errors.New("bad path")
@@ -53,7 +73,7 @@ func guard(p string) error {
 		}
 	}
 	if !strings.Contains(rel, "/") && !strings.HasPrefix(rel, ".") {
-		return errors.New("protected") // ~/Documents, ~/Desktop, …
+		return errTopLevel // ~/Documents, ~/Desktop, …
 	}
 	fi, err := os.Lstat(p)
 	if err != nil {
@@ -170,7 +190,7 @@ func apply(items []Item) (res []result) {
 	var open []string
 	known := false
 	for _, it := range items {
-		if it.Action != nil && (it.Action.Kind == "move" || it.Action.Kind == "app") {
+		if it.Action != nil && it.Action.Kind != "stop" && it.Action.Kind != "agent" {
 			open, known = openFiles()
 			break
 		}
@@ -191,7 +211,7 @@ func apply(items []Item) (res []result) {
 			} else {
 				r.OK, r.Msg = true, "asked to quit"
 			}
-		case "move", "agent", "app":
+		case "move", "project", "agent", "app":
 			// put moves one path, journal first.
 			put := func(p string, check func(string) error) error {
 				if err := check(p); err != nil {
@@ -219,8 +239,11 @@ func apply(items []Item) (res []result) {
 				return os.Rename(p, to)
 			}
 			check := guard
-			if a.Kind == "app" {
+			switch a.Kind {
+			case "app":
 				check = guardApp
+			case "project":
+				check = guardProject
 			}
 			err := put(a.Path, check)
 			kept := 0

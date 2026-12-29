@@ -14,6 +14,9 @@ import (
 // apps ------------------------------------------------------------------------
 
 func scanApps() []Item {
+	if runtime.GOOS == "linux" && sysRoot == "" {
+		return scanPackages()
+	}
 	var paths []string
 	for _, d := range []string{sys("/Applications"), inHome("Applications")} {
 		for _, g := range []string{"*.app", "*/*.app"} {

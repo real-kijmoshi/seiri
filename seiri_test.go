@@ -1,12 +1,14 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"syscall"
 	"testing"
@@ -446,6 +448,171 @@ func TestLookedAfter(t *testing.T) {
 		if lookedAfter(cg) != want {
 			t.Error(cg)
 		}
+	}
+}
+
+func gitRun(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	c := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=a", "-c", "user.email=a@b", "-c", "commit.gpgsign=false"}, args...)...)
+	if o, e := c.CombinedOutput(); e != nil {
+		t.Fatal(args, string(o))
+	}
+}
+
+func age(t *testing.T, root string, days int) {
+	old := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
+	filepath.WalkDir(root, func(p string, _ os.DirEntry, _ error) error { os.Chtimes(p, old, old); return nil })
+}
+
+// The case that made 0.4 look useless: T3 workspaces it never even listed.
+func TestAgentWorkspaces(t *testing.T) {
+	fixture(t)
+	repo := inHome("dev/shop")
+	put(t, repo+"/package.json", `{"name":"shop"}`, 0o644)
+	put(t, repo+"/.gitignore", "node_modules\n.env\n", 0o644)
+	gitRun(t, filepath.Dir(repo), "init", "-q", "shop")
+	gitRun(t, repo, "add", ".")
+	gitRun(t, repo, "commit", "-qm", "x")
+	w := func(name string) string { return inHome(".t3/worktrees/shop", name) }
+	for _, n := range []string{"done", "dirty", "env", "fresh", "detached"} {
+		gitRun(t, repo, "worktree", "add", "-q", "-b", "t3/"+n, w(n))
+		put(t, w(n)+"/node_modules/a", big, 0o644)
+	}
+	gitRun(t, repo, "worktree", "add", "-q", "-b", "cc", repo+"/.claude/worktrees/cc")
+	put(t, w("dirty")+"/new.ts", "x", 0o644)
+	put(t, w("env")+"/.env", "SECRET=1", 0o644)
+	gitRun(t, w("detached"), "checkout", "-q", "--detach")
+	gitRun(t, w("detached"), "commit", "-q", "--allow-empty", "-m", "lost")
+	put(t, w("shop-notes")+"/log.txt", big, 0o644)
+	for _, n := range []string{"done", "dirty", "env", "detached", "shop-notes"} {
+		age(t, w(n), 30)
+	}
+	age(t, repo+"/.git/worktrees", 30)
+	put(t, w("fresh")+"/node_modules/b", "x", 0o644)
+	now := time.Now()
+	os.Chtimes(w("fresh")+"/package.json", now, now)
+	its := scanSpaces()
+	if len(its) != 7 {
+		t.Fatalf("%d: %+v", len(its), its)
+	}
+	for name, want := range map[string]string{"shop/done": "stay in ~/dev/shop", "shop/dirty": "uncommitted", "shop/env": ".env", "shop/fresh": "this week", "shop/detached": "no branch", "shop-notes": "left next to"} {
+		i := find(its, name)
+		if i == nil || !strings.Contains(i.Why, want) || (i.Risk == Safe) != (name == "shop/done") {
+			t.Errorf("%s: %+v", name, i)
+		}
+	}
+	if c := find(its, "shop/cc"); c == nil || !strings.HasPrefix(c.Detail, "Claude Code") {
+		t.Errorf("claude: %+v", c)
+	}
+	d := find(its, "shop/done")
+	if r := apply([]Item{*d}); !r[0].OK || exists(w("done")) {
+		t.Fatalf("%+v", r)
+	}
+	if _, err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, w("done"), "status") // git still knows it after coming back
+}
+
+func TestProjectCopies(t *testing.T) {
+	fixture(t)
+	mk := func(p, name string, files, days int) string {
+		d := inHome(p)
+		put(t, d+"/package.json", `{"name":"`+name+`"}`, 0o644)
+		for i := 0; i < files; i++ {
+			put(t, fmt.Sprintf("%s/src/%s%d.ts", d, name, i), strings.Repeat("a", 10+i), 0o644)
+		}
+		put(t, d+"/node_modules/x", big, 0o644)
+		age(t, d, days)
+		return d
+	}
+	mk("dev/shop", "shop", 20, 1)
+	mk("shop-old", "shop", 18, 200)
+	mk("Desktop/shop copy", "shop", 20, 100)
+	mk("dev/other", "other", 20, 5)
+	tiny := mk("tiny1", "vite-project", 2, 5)
+	mk("tiny2", "vite-project", 2, 9)
+	its := scanProjects()
+	var got []string
+	for _, i := range its {
+		if strings.HasPrefix(i.ID, "copy:") {
+			got = append(got, i.Name)
+			if !strings.Contains(i.Detail, "~/dev/shop") || i.Risk != Check {
+				t.Errorf("%+v", i)
+			}
+		}
+	}
+	sort.Strings(got)
+	if strings.Join(got, ",") != "shop copy,shop-old" {
+		t.Fatalf("%v (tiny %s)", got, tiny)
+	}
+	o := find(its, "shop-old")
+	if r := apply([]Item{*o}); !r[0].OK || exists(inHome("shop-old")) {
+		t.Fatalf("%+v", r)
+	}
+	if _, err := undo(); err != nil || !exists(inHome("shop-old/package.json")) {
+		t.Fatal(err)
+	}
+}
+
+func TestSameRepoClones(t *testing.T) {
+	fixture(t)
+	a := inHome("a")
+	put(t, a+"/x", "x", 0o644)
+	gitRun(t, home, "init", "-q", "a")
+	gitRun(t, a, "add", ".")
+	gitRun(t, a, "commit", "-qm", "x")
+	gitRun(t, home, "clone", "-q", a, inHome("b"))
+	age(t, inHome("b"), 50)
+	c := find(scanProjects(), "b")
+	if c == nil || !strings.Contains(strings.Join(c.Facts, "|"), "same git history|") || !strings.Contains(strings.Join(c.Facts, "|"), "also in the newer") {
+		t.Fatalf("%+v", c)
+	}
+}
+
+func TestGuardProject(t *testing.T) {
+	fixture(t)
+	for _, d := range []string{"Documents", "stuff", "app"} {
+		os.MkdirAll(inHome(d), 0o755)
+	}
+	put(t, inHome("Documents/package.json"), "{}", 0o644)
+	put(t, inHome("app/package.json"), "{}", 0o644)
+	if guardProject(inHome("Documents")) == nil || guardProject(inHome("stuff")) == nil || guardProject(home) == nil || guardProject("/etc") == nil || guardProject(inHome("app")) != nil {
+		t.Fatal("wrong")
+	}
+}
+
+func TestOldVersionsAndSizes(t *testing.T) {
+	fixture(t)
+	for i, v := range []string{"2.1.1", "2.1.2", "2.1.3"} {
+		p := inHome(".local/share/claude/versions", v)
+		put(t, p, big, 0o755)
+		at := time.Now().Add(time.Duration(i-5) * time.Hour)
+		os.Chtimes(p, at, at)
+	}
+	link(t, inHome(".local/share/claude/versions/2.1.3"), inHome(".local/bin/claude"))
+	if o := oldVersions(); len(o) != 2 || strings.HasSuffix(o[0].Detail, "2.1.3") || o[0].Risk != Safe {
+		t.Fatalf("%+v", o)
+	}
+	for s, n := range map[string]int64{"12.3GB": 12300000000, "512kB": 512000, "0B": 0, "x": 0} {
+		if parseSize(s) != n {
+			t.Error(s, parseSize(s))
+		}
+	}
+	if s := aiTrouble("Invalid API key · Please run /login", errors.New("exit status 1")); !strings.Contains(s, "not signed in") {
+		t.Error(s)
+	}
+	if s := aiTrouble("\n\x1b[31mOverloaded\n", errors.New("exit status 1")); !strings.Contains(s, "Overloaded") {
+		t.Error(s)
+	}
+}
+
+func TestBig(t *testing.T) {
+	fixture(t)
+	put(t, inHome(".claude/projects/log"), strings.Repeat("x", 320*MB), 0o644)
+	put(t, inHome("small/a"), "x", 0o644)
+	if b := scanBig(); len(b) != 1 || b[0].Name != "~/.claude" {
+		t.Fatalf("%+v", b)
 	}
 }
 

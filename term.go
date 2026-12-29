@@ -29,7 +29,7 @@ const (
 )
 
 // Everything tagged is red. Untagged tiles show their group: could go, or apps.
-var faint = map[string]style{"junk": "38;5;180", "projects": "38;5;144", "apps": "38;5;67"}
+var faint = map[string]style{"junk": "38;5;180", "projects": "38;5;144", "spaces": "38;5;216", "apps": "38;5;67"}
 var riskStyle = map[Risk]style{Safe: good, Check: warn, Info: muted}
 var riskWord = map[Risk]string{Safe: "safe", Check: "look first", Info: "just so you know"}
 

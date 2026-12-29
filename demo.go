@@ -10,13 +10,38 @@ func demoItems(k string) []Item {
 	}
 	var l []Item
 	switch k {
+	case "spaces":
+		tip := "T3 can do this by itself: Settings, Worktrees, Cleanup. It is off by default."
+		for _, x := range []struct {
+			n, d string
+			r    Risk
+			g    float64
+			w    string
+		}{{"shop/t3code-025ffcf1", "T3 Code, 41 days ago, t3/theme-work", Safe, 1.6, "A full checkout made for one task. Everything in it is committed, and the commits stay in ~/dev/shop."},
+			{"shop/t3code-3ee6cb93", "T3 Code, 23 days ago, t3/cart-fix", Safe, 1.5, "A full checkout made for one task. Everything in it is committed, and the commits stay in ~/dev/shop."},
+			{"shop/t3code-91bd0c2e", "T3 Code, 2 days ago, t3/search", Check, 1.5, "A full checkout made for one task. It has 4 uncommitted changes that exist only here."},
+			{"api/review-auth", "Claude Code, 34 days ago, worktree-review-auth", Safe, .9, "A full checkout made for one task. Everything in it is committed, and the commits stay in ~/dev/api."}} {
+			i := mv(x.n, x.d, x.r, x.g, x.w)
+			i.Facts = []string{"~/.t3/worktrees/" + x.n}
+			if strings.HasPrefix(x.d, "T3") {
+				i.Facts = append(i.Facts, tip)
+			}
+			l = append(l, i)
+		}
+	case "big":
+		for _, x := range []struct {
+			n, a string
+			g    float64
+		}{{"~/Library/Developer", "Xcode, simulators and build output", 48}, {"~/Library/Application Support", "Data of your apps", 31}, {"~/Downloads", "Your downloads", 12}} {
+			l = append(l, Item{Name: x.n, Detail: x.a, About: x.a, Risk: Info, Size: int64(x.g * G), Why: "One of the biggest folders on this disk. seiri does not touch it from here."})
+		}
 	case "junk":
 		l = []Item{
 			mv("Xcode DerivedData", "~/Library/Developer/Xcode/DerivedData", Safe, 18.4, "Build output and indexes. Xcode recreates it on the next build."),
 			mv("npm cache", "~/.npm/_cacache", Safe, 6.2, "Downloaded package tarballs. npm refills it on the next install."),
 			mv("Homebrew downloads", "~/Library/Caches/Homebrew", Safe, 4.1, "Bottles of packages that are already installed."),
 			mv("pip cache", "~/Library/Caches/pip", Safe, 2.3, "Downloads and build results. The tool recreates them when needed."),
-			{Name: "Docker", Detail: "images, containers, build cache", Metric: "ask docker", Risk: Check, Why: "Often the biggest single item. The prune keeps volumes, where databases live, but removes stopped containers.", Cmd: "docker system prune"},
+			{Name: "Docker build cache", Detail: "212 in total, 0 in use", Risk: Check, Size: 9 * G, Reclaim: true, Why: "Layers from old builds. The next build is slower once.", Cmd: "docker builder prune"},
 			mv("ms-playwright cache", "~/Library/Caches/ms-playwright", Check, 3.1, "Holds something you installed: browsers, AI models or environments. Clearing it means a long download."),
 			mv("iOS device symbols", "~/Library/Developer/Xcode/iOS DeviceSupport", Check, 9.7, "Debug symbols for iPhones you have plugged in. Copied again on the next connect."),
 			mv("Blender-4.dmg", "~/Downloads/Blender-4.dmg", Check, .4, "An installer you downloaded and most likely already ran."),
@@ -30,7 +55,7 @@ func demoItems(k string) []Item {
 			d("ffmpeg", "keep brew  (manual, brew 8.0)", "2 copies", "Installed 2 times. Updating one copy does not update the one you run.", "rm -i '/usr/local/bin/ffmpeg'", "▸ manual  /usr/local/bin/ffmpeg", "  brew 8.0  /opt/homebrew/bin/ffmpeg"),
 			d("node", "keep nvm  (nvm 22.12.0, brew 25.1.0)", "2 copies", "Installed 2 times. Updating one copy does not update the one you run.", "brew uninstall 'node'", "also: npm, npx, corepack", "▸ nvm 22.12.0  ~/.nvm/versions/node/v22.12.0/bin/node", "  brew 25.1.0  /opt/homebrew/bin/node"),
 			d("node (nvm)", "v18.20.4 · v20.18.1 · v22.12.0", "", "3 versions side by side. Global packages live inside each version, so list them before removing one.", "# nvm uninstall 'v18.20.4'", "v18.20.4  612 MB", "v20.18.1  840 MB", "v22.12.0  1.1 GB"),
-			d("deno", "/usr/local/bin/deno", "unmanaged", "No package manager owns this, so nothing ever updates it.", "brew install 'deno' && rm -i '/usr/local/bin/deno'", "never typed in your last 9400 commands (scripts and editors may still use it)", "Homebrew has a formula with this name; check it is the same tool"),
+			d("deno", "/usr/local/bin/deno", "by hand", "Installed by hand, and you have not typed it once. Services and scripts may still call it.", "brew install 'deno' && rm -i '/usr/local/bin/deno'", "never typed in your last 9400 commands (scripts and editors may still use it)", "Homebrew has a formula with this name; check it is the same tool"),
 		}
 		l[2].Size = 2.5 * G
 		l = append(l, Item{Name: "httpie", Metric: "brew 3.2.4", Risk: Check, About: "User-friendly cURL replacement (command-line HTTP client)", Why: "You installed this yourself but have not typed it once. Editors and scripts may still call it.", Cmd: "brew uninstall 'httpie'"})
@@ -51,7 +76,8 @@ func demoItems(k string) []Item {
 		l = []Item{{Name: "node", Detail: ":5173  ~/dev/old-site  up 6 days", Risk: Check, Size: 780 << 20, Why: "A dev process that has been running for 6 days. The terminal that started it is gone.", Action: &Action{Kind: "stop"}},
 			{Name: "Google Chrome", Detail: "41 processes  12% cpu", Risk: Info, Size: 5222 << 20, Why: "Memory is summed over all its processes.", Cmd: "osascript -e 'quit app \"Google Chrome\"'"}, {Name: "Figma", Detail: "9 processes  3% cpu", Risk: Info, Size: 1434 << 20, Why: "Memory is summed over all its processes.", Cmd: "osascript -e 'quit app \"Figma\"'"}}
 	case "projects":
-		l = []Item{{Name: "Scattered projects", Detail: "23 repos, most in ~/Desktop", Metric: "5 places", Risk: Check, Why: "Your repos live in several folders. Each repo below has a move command.", Facts: []string{" 11  ~/Desktop", "  6  ~/Downloads", "  4  ~/Documents/code"}},
+		l = []Item{{Name: "shop-old", Detail: "older copy of ~/dev/shop, 7 months ago", Risk: Check, Size: 1843 << 20, Reclaim: true, Why: "The same project as ~/dev/shop, which you changed more recently (yesterday).", Facts: []string{"~/shop-old", "same git history", "its latest commit is also in the newer one"}, Action: &Action{Kind: "project"}},
+			{Name: "shop-v2 copy", Detail: "older copy of ~/dev/shop, 4 months ago", Risk: Check, Size: 1310 << 20, Reclaim: true, Why: "The same project as ~/dev/shop, which you changed more recently (yesterday).", Facts: []string{"~/Desktop/shop-v2 copy", "82% of the files match", "3 files are only in this copy"}, Action: &Action{Kind: "project"}},
 			mv("old-site/node_modules", "last commit 9 months ago", Safe, 1.9, "Rebuilt by your package manager's install. The project has been quiet for months."),
 			mv("engine-test/target", "last commit 7 months ago", Safe, 3.8, "Rebuilt by cargo build. The project has been quiet for months."),
 			{Name: "client-landing", Detail: "last commit 3 months ago · 4 uncommitted · no remote, only copy", Risk: Info, Size: 210 << 20, Why: "Has work that exists only on this Mac. Push it before you clean anything here.", Cmd: "mkdir -p ~/dev && mv -n ~/Desktop/client-landing ~/dev/"}}

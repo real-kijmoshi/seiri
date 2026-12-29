@@ -70,6 +70,32 @@ func pickNumbers(reply string, max int) ([]int, error) {
 	return ns, nil
 }
 
+// aiTrouble turns a failed run into something you can act on.
+func aiTrouble(said string, err error) string {
+	who, bin := whoAsk(), strings.ToLower(whoAsk())
+	low := strings.ToLower(said)
+	for _, k := range []string{"login", "log in", "logged in", "api key", "unauthorized", "401", "authenticat", "oauth"} {
+		if strings.Contains(low, k) {
+			return who + " is not signed in here. Quit, run " + bin + " once, sign in, and try again."
+		}
+	}
+	for _, l := range strings.Split(clean2(said), "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			return who + ": " + l
+		}
+	}
+	return who + " did not answer: " + err.Error()
+}
+
+// clean2 is clean, but keeps line breaks.
+func clean2(s string) string {
+	l := strings.Split(s, "\n")
+	for i := range l {
+		l[i] = clean(l[i])
+	}
+	return strings.Join(l, "\n")
+}
+
 // callAI runs the assistant once, without tools, in an empty folder.
 func callAI(prompt string) (string, error) {
 	cmd := assistant()
@@ -85,11 +111,12 @@ func callAI(prompt string) (string, error) {
 	defer cancel()
 	c := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
 	c.Dir, c.Stdin = dir, strings.NewReader(prompt)
-	out, err := c.Output()
-	if err != nil {
-		return "", errors.New(whoAsk() + " did not answer: " + err.Error())
+	var out, bad strings.Builder
+	c.Stdout, c.Stderr = &out, &bad
+	if err := c.Run(); err != nil {
+		return "", errors.New(aiTrouble(out.String()+"\n"+bad.String(), err))
 	}
-	return string(out), nil
+	return out.String(), nil
 }
 
 func ask(want string, list []Item) (ids []string, err error) {

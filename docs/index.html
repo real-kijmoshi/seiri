@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Seiri: sort out your dev machine</title>
-<meta name="description" content="Seiri finds the tools you never use, the projects you forgot and the caches that pile up. You tag what can go. Nothing is deleted until you say so. Free, for macOS and Linux.">
+<meta name="description" content="Seiri finds the workspaces your coding agents left behind, old copies of your projects and the caches that pile up. You tag what can go. Nothing is deleted until you say so. Free, for macOS and Linux.">
 <meta name="claude:search" content="Landing page for Seiri, a free terminal app that cleans up a developer's Mac or Linux machine. Visitors try a pegboard of tools and folders, put red tags on what can go, set it aside and put it back, then copy the install command. Pale green workshop floor, yellow tape, red paper tags.">
 <meta property="og:title" content="Seiri: sort out your dev machine">
 <meta property="og:description" content="Tag what can go. Nothing is deleted until you say so.">
@@ -52,7 +52,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <section class="in hero">
   <h1>Sort out your dev machine.</h1>
   <div>
-    <p>Seiri finds the tools you never use, the projects you forgot and the caches that pile up. You tag what can go. Nothing is deleted until you say so.</p>
+    <p>Seiri finds the workspaces your coding agents left behind, the old copies of your projects and the caches that pile up. You tag what can go. Nothing is deleted until you say so.</p>
     <div class="get" style="margin-top:22px">
       <code id="cmd">curl -fsSL https://raw.githubusercontent.com/real-kijmoshi/seiri/main/install.sh | bash</code>
       <button id="copy" type="button">Copy</button>
@@ -117,12 +117,12 @@ figure{margin:0}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
     <div><h2>One screen in your terminal</h2>
       <p>The floor is your disk. Red tiles are tagged and go when you press enter. Seiri only tags what rebuilds itself or is already dead. Everything else waits for you.</p>
       <p>Not sure what something is? Press <code>i</code> and Claude or Codex tells you. Or press <code>/</code> and type what you want, like “free 20 GB but keep Xcode”.</p></div>
-    <figure><img src="home.webp" width="1726" height="985" alt="Seiri in a terminal: 39.4 GB tagged to go, a map of disk tiles, and seven groups from command-line tools to what slows you down"><figcaption>Demo data. Run <code>seiri demo</code> to see it yourself.</figcaption></figure>
+    <figure><img src="home.webp" width="1726" height="1364" alt="Seiri in a terminal: 43.7 GB tagged to go, a map of disk tiles, and nine groups from agent workspaces to what slows you down"><figcaption>Demo data. Run <code>seiri demo</code> to see it yourself.</figcaption></figure>
   </div>
   <div class="two flip">
     <div><h2>It measures again when it is done</h2>
       <p>Free space, how fast a terminal opens, what starts by itself, what was left running. If something did not change, it says “same”.</p></div>
-    <figure><img loading="lazy" src="after.webp" width="1726" height="870" alt="Before and after table: starts by itself went from 3 to 2, the rest is marked same until the files are deleted"><figcaption>Demo data, before deleting for good.</figcaption></figure>
+    <figure><img loading="lazy" src="after.webp" width="1726" height="1364" alt="Before and after table: starts by itself went from 3 to 2, the rest is marked same until the files are deleted"><figcaption>Demo data, before deleting for good.</figcaption></figure>
   </div>
 </div></section>
 
@@ -136,10 +136,12 @@ figure{margin:0}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
 <section class="in look">
   <h2>What it looks at</h2>
   <dl>
+    <div><dt>Agent workspaces</dt><dd>T3 Code, Codex, Claude Code, Cursor and Conductor make a full checkout for every task. Seiri tags the ones where everything is committed.</dd></div>
     <div><dt>Command-line tools</dt><dd>What each one is for, whether you ever typed it, and which of your three copies of node you are really running.</dd></div>
-    <div><dt>Projects</dt><dd>Repos with work that exists only on this computer, next to build folders nobody has touched for months.</dd></div>
-    <div><dt>Caches and leftovers</dt><dd>npm, Xcode, Homebrew, old installers, and data from apps you already removed.</dd></div>
-    <div><dt>Apps, on a Mac</dt><dd>Size and when you last opened them. Uninstall one with its data, and still get both back.</dd></div>
+    <div><dt>Projects</dt><dd>Older copies of the same project, even without git. Work that exists only on this computer. Build folders nobody has touched for months.</dd></div>
+    <div><dt>Caches and leftovers</dt><dd>npm, Xcode, Homebrew, Docker images, old versions of tools, and data from apps you already removed.</dd></div>
+    <div><dt>Apps</dt><dd>What is installed and whether you use it. On a Mac, uninstall one with its data and still get both back.</dd></div>
+    <div><dt>Biggest folders</dt><dd>Where the rest of your space went, with a plain explanation.</dd></div>
     <div><dt>Starts by itself</dt><dd>Everything that launches at login, including entries for programs that are long gone.</dd></div>
     <div><dt>Left running</dt><dd>The dev server from last Tuesday, with its port and folder.</dd></div>
     <div><dt>Slowing you down</dt><dd>Terminal start time and the lines in your shell config that cause it.</dd></div>
@@ -192,8 +194,8 @@ const things = [
   ['node_modules', 'In old-site, quiet for 9 months', '2.0 GB', 2, 1],
   ['ffmpeg, second copy', 'The one you do not run', 'Installed by hand', .09, 0],
   ['Unity Hub', 'Last opened 14 months ago', '11.8 GB', 11.8, 0],
-  ['postgres', 'Starts at every login', 'Last used in March', 0, 0],
-  ['jq', 'Reads JSON', 'Typed 214 times', .01, 0],
+  ['t3code-025ffcf1', 'T3 workspace, all committed', '1.7 GB', 1.7, 1],
+  ['shop-old', 'Older copy of shop', '1.9 GB', 1.9, 0],
   ['node on port 5173', 'Dev server in old-site', 'Up for 6 days', 0, 0],
 ].map(([name, what, proof, gb, tag]) => ({name, what, proof, gb, tag: !!tag, away: false}));
 

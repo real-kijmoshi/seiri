@@ -88,11 +88,14 @@ func scanJunk() []Item {
 	if runtime.GOOS == "linux" && sysRoot == "" {
 		out = append(out, serverJunk()...)
 	}
-	if onPath("docker") {
-		// Not measured: reading Docker's container raises a macOS permission prompt.
-		out = append(out, Item{ID: "junk:docker", Name: "Docker", Detail: "images, containers, build cache", Metric: "ask docker", Risk: Check,
-			Why: "Often the biggest single item. The prune keeps volumes, where databases live, but removes stopped containers.",
-			Cmd: "docker context show   # make sure this is your local one\ndocker system df\ndocker system prune"})
+	out = append(out, oldVersions()...)
+	if onPath("docker") && sysRoot == "" {
+		d, ok := dockerJunk()
+		out = append(out, d...)
+		if !ok && runtime.GOOS == "darwin" {
+			out = append(out, Item{ID: "junk:docker", Name: "Docker", Detail: "start Docker and scan again", Metric: "not running", Risk: Info,
+				Why: "Docker is often the biggest single item, but only it can say what is unused."})
+		}
 	}
 	out = append(out, oldInstallers()...)
 	out = append(out, deadDotfolders()...)
