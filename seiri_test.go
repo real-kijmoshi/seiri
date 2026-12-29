@@ -570,6 +570,17 @@ func TestSameRepoClones(t *testing.T) {
 	}
 }
 
+func TestToolchainsAreNotCopies(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{{"/h/tc/go/1.27.5/arm64/src", "/h/tc/go/1.26.1/arm64/src", true}, {"/h/go1.26.1/src", "/h/go1.27.0/src", true}, {"/h/shop", "/h/shop-old", false}, {"/h/shop-v2", "/h/shop-v3", false}, {"/h/shop", "/h/shop", false}} {
+		if onlyVersionDiffers(c.a, c.b) != c.want {
+			t.Error(c)
+		}
+	}
+}
+
 func TestGuardProject(t *testing.T) {
 	fixture(t)
 	for _, d := range []string{"Documents", "stuff", "app"} {

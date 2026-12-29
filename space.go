@@ -183,9 +183,29 @@ func alike(a, b *project) (paths, same float64) {
 	return float64(np) / float64(len(a.files)), float64(ns) / float64(len(a.files))
 }
 
+// onlyVersionDiffers: the two paths are equal except for parts like 1.27.5.
+func onlyVersionDiffers(a, b string) bool {
+	x, y := strings.Split(a, "/"), strings.Split(b, "/")
+	if len(x) != len(y) || a == b {
+		return false
+	}
+	version := func(s string) bool {
+		s = strings.TrimLeft(s, "abcdefghijklmnopqrstuvwxyz-@")
+		return strings.Contains(s, ".") && strings.Trim(s, "0123456789.") == ""
+	}
+	for i := range x {
+		if x[i] != y[i] && !(version(x[i]) && version(y[i])) {
+			return false
+		}
+	}
+	return true
+}
+
 // sameProject says why two folders are the same project, or "".
 func sameProject(a, b *project) string {
 	switch {
+	case onlyVersionDiffers(a.path, b.path):
+		return "" // toolchains side by side, like go/1.26/src and go/1.27/src
 	case a.remote != "" && a.remote == b.remote:
 		return "same GitHub repo"
 	case a.root != "" && a.root == b.root:
